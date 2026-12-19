@@ -15,6 +15,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 #include "AthanorDSP.h"
+#include "AutoEq.h"
 #include "PhiCascade.h"
 
 namespace
@@ -552,6 +553,35 @@ int main()
                 previous = third;
             }
         }
+    }
+
+    {
+        std::printf ("Test 18: the dynamic EQ cuts a band that jumps out, and leaves steady sound alone\n");
+        const int fs = 44100, total = 8 * fs, from = 5 * fs, to = from + fs / 2;
+        const auto eq = [&] (const Generator& g, float amount)
+        {
+            AutoEq stage;
+            stage.prepare (kFs, 2);
+            stage.setAmount (amount);
+            return run (g, total, 512, [&] (juce::AudioBuffer<float>& b) { stage.process (b); });
+        };
+        for (const double hz : { 160.0, 450.0, 3500.0 })
+            for (const double scale : { 1.0, 0.1 })
+            {
+                const auto quiet = sine (hz, 0.02 * scale), loud = sine (hz, 0.2 * scale);
+                const auto other = sine (1100.0, 0.05 * scale);
+                const Generator g = [&] (int i) { return other (i) + ((i >= from && i < to) ? loud (i) : quiet (i)); };
+                const auto in = eq (g, 0.0f), out = eq (g, 1.0f);
+                const double burst = rmsDb (out, from + fs / 20, to) - rmsDb (in, from + fs / 20, to);
+                const double steady = rmsDb (out, 7 * fs, total) - rmsDb (in, 7 * fs, total);
+                const double beside = toneDb (out, to, 1100.0) - toneDb (in, to, 1100.0);
+                const std::string tag = std::to_string ((int) hz) + " Hz, level x" + num (scale) + ": ";
+                check (burst < -3.0, tag + "the jump is turned down (" + num (burst) + " dB)");
+                check (std::abs (steady) < 0.5, tag + "steady sound is left alone (" + num (steady) + " dB)");
+                check (beside > -1.5, tag + "a tone elsewhere keeps its level (" + num (beside) + " dB)");
+            }
+        const auto g = sum ({ noise (0.2), sine (450.0, 0.2) });
+        check (eq (g, 0.0f) == run (g, total, 512, [] (juce::AudioBuffer<float>&) {}), "at zero it is exactly transparent");
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All tests passed." : "SOME TESTS FAILED.");

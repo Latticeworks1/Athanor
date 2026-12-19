@@ -6,6 +6,7 @@ void AthanorDSP::prepare (double sampleRate, int maxBlockSize, int numChannels)
     const int channels = juce::jlimit (1, 2, numChannels);
     gate.prepare (sampleRate, channels);
     suppressor.prepare (sampleRate, channels);
+    eq.prepare (sampleRate, channels);
     leveler.prepare (sampleRate, channels);
     ferment.prepare (sampleRate, channels);
     air.prepare (sampleRate, channels);
@@ -22,6 +23,7 @@ void AthanorDSP::reset()
 {
     gate.reset();
     suppressor.reset();
+    eq.reset();
     leveler.reset();
     ferment.reset();
     air.reset();
@@ -40,6 +42,7 @@ void AthanorDSP::setParameters (const Parameters& p)
     gate.setAmount (voice ? solve : 0.0f);
     suppressor.setAmount (solve);
     suppressor.setSibilanceBoost (voice);
+    eq.setAmount (solve);
     leveler.setAmount (coagula);
     ferment.setAmount (0.6f * coagula);
     ferment.setGrit (p.grit);
@@ -68,6 +71,7 @@ void AthanorDSP::processBlock (juce::AudioBuffer<float>& buffer)
         gate.setMakeupCompensationDb (leveler.getLevelGainDb());
         gate.process (chunk);
         suppressor.process (chunk);
+        eq.process (chunk);
         leveler.process (chunk);
         ferment.process (chunk);
         air.process (chunk);

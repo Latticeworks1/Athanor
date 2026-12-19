@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "AutoEq.h"
 #include "AutoGate.h"
 #include "AutoLeveler.h"
 #include "DynamicAir.h"
@@ -11,7 +12,8 @@
 
 // The whole automatic chain behind two macro controls.
 //
-//   Solve    removes what does not belong: noise between phrases, resonances, harshness.
+//   Solve    removes what does not belong: noise between phrases, resonances, and moments
+//            of boom, boxiness or harshness.
 //   Coagula  binds what remains: levelling, compression, warmth, air.
 //
 // A third control, Space, adds echo and reverb that duck under the voice (see Space.h).
@@ -61,6 +63,7 @@ public:
 private:
     AutoGate gate;
     ResonanceSuppressor suppressor;
+    AutoEq eq;
     AutoLeveler leveler;
     Ferment ferment;
     DynamicAir air;
