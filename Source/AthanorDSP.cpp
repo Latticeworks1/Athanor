@@ -9,6 +9,7 @@ void AthanorDSP::prepare (double sampleRate, int maxBlockSize, int numChannels)
     leveler.prepare (sampleRate, channels);
     ferment.prepare (sampleRate, channels);
     air.prepare (sampleRate, channels);
+    space.prepare (sampleRate);
     limiter.prepare (sampleRate, maxBlockSize, channels);
     limiter.setCeilingDb (kCeilingDb);
     dryRing.setSize (channels, getLatencySamples());
@@ -24,6 +25,7 @@ void AthanorDSP::reset()
     leveler.reset();
     ferment.reset();
     air.reset();
+    space.reset();
     limiter.reset();
     dryRing.clear();
     dryPosition = 0;
@@ -40,7 +42,10 @@ void AthanorDSP::setParameters (const Parameters& p)
     suppressor.setSibilanceBoost (voice);
     leveler.setAmount (coagula);
     ferment.setAmount (0.6f * coagula);
+    ferment.setGrit (p.grit);
     air.setAmount (coagula);
+    space.setAmount (p.space);
+    space.setTempo (p.tempoBpm);
 }
 
 void AthanorDSP::processBlock (juce::AudioBuffer<float>& buffer)
@@ -66,6 +71,7 @@ void AthanorDSP::processBlock (juce::AudioBuffer<float>& buffer)
         leveler.process (chunk);
         ferment.process (chunk);
         air.process (chunk);
+        space.process (chunk);
         limiter.process (chunk);
     }
 

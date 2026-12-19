@@ -22,6 +22,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout AthanorAudioProcessor::creat
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { vesselId, 1 }, "Vessel", juce::StringArray { "Voice", "Mix" }, 0));
 
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { spaceId, 2 }, "Space", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { gritId, 2 }, "Grit", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f,
+        juce::AudioParameterFloatAttributes().withLabel ("%")));
+
     return { params.begin(), params.end() };
 }
 
@@ -52,6 +60,12 @@ void AthanorAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     p.solve = apvts.getRawParameterValue (solveId)->load() / 100.0f;
     p.coagula = apvts.getRawParameterValue (coagulaId)->load() / 100.0f;
     p.vessel = (int) apvts.getRawParameterValue (vesselId)->load() == 1 ? AthanorDSP::Vessel::mix : AthanorDSP::Vessel::voice;
+    p.space = apvts.getRawParameterValue (spaceId)->load() / 100.0f;
+    p.grit = apvts.getRawParameterValue (gritId)->load() / 100.0f;
+    if (auto* playHead = getPlayHead())
+        if (auto position = playHead->getPosition())
+            if (auto bpm = position->getBpm())
+                p.tempoBpm = *bpm;
     dsp.setParameters (p);
     dsp.processBlock (buffer);
 

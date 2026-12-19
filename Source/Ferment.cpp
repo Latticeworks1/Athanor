@@ -30,6 +30,28 @@ void Ferment::reset()
         std::fill (r.begin(), r.end(), 0.0f);
     ringPosition = 0;
     smoothedAmount = amount;
+    smoothedGrit = grit;
+}
+
+void Ferment::setGrit (float newGrit)
+{
+    newGrit = juce::jlimit (0.0f, 1.0f, newGrit);
+    if (juce::exactlyEqual (newGrit, grit))
+        return;
+
+    grit = newGrit;
+    if (grit <= 0.0f)
+        return;   // keep the curve while the blend glides out
+
+    gritDrive = 1.0f + 3.0f * grit;
+    double sum = 0.0;
+    constexpr int points = 64;
+    for (int i = 0; i < points; ++i)
+    {
+        const double y = std::tanh (gritDrive * std::sin (juce::MathConstants<double>::twoPi * (i + 0.5) / points)) / std::tanh ((double) gritDrive);
+        sum += y * y;
+    }
+    gritMakeup = (float) std::sqrt (0.5 * points / sum);
 }
 
 void Ferment::process (juce::AudioBuffer<float>& buffer)
@@ -48,6 +70,8 @@ void Ferment::processChunk (juce::AudioBuffer<float>& buffer, int start, int len
     {
         smoothedAmount = amountCoeff * smoothedAmount + (1.0f - amountCoeff) * amount;
         amountTrack[(size_t) n] = smoothedAmount;
+        smoothedGrit = amountCoeff * smoothedGrit + (1.0f - amountCoeff) * grit;
+        gritTrack[(size_t) n] = smoothedGrit;
     }
 
     std::array<std::array<float, kMaxBlock>, 2> dryDelayed {};
@@ -85,7 +109,10 @@ void Ferment::processChunk (juce::AudioBuffer<float>& buffer, int start, int len
             const float blocked = shaped - dcIn[(size_t) ch] + dcCoeff * dcOut[(size_t) ch];
             dcIn[(size_t) ch] = shaped;
             dcOut[(size_t) ch] = blocked;
-            data[i] = blocked;
+            const float mix = gritTrack[i / 2];
+            const float reference = juce::jmax (0.003f, level);
+            const float clipped = reference * gritMakeup * std::tanh (gritDrive * x / reference) / std::tanh (gritDrive);
+            data[i] = x + a * (blocked - x) + mix * (clipped - x);
         }
     }
     oversampler.processSamplesDown (block);
@@ -96,6 +123,7 @@ void Ferment::processChunk (juce::AudioBuffer<float>& buffer, int start, int len
         {
             const float dry = dryDelayed[(size_t) ch][(size_t) n];
             float& out = buffer.getWritePointer (ch)[start + n];
-            out = dry + amountTrack[(size_t) n] * (out - dry);
+            const float active = juce::jmin (1.0f, 50.0f * juce::jmax (amountTrack[(size_t) n], gritTrack[(size_t) n]));
+            out = dry + active * (out - dry);
         }
 }

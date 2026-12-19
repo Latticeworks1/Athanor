@@ -332,7 +332,7 @@ int main()
                 for (auto v : { AthanorDSP::Vessel::voice, AthanorDSP::Vessel::mix })
                 {
                     AthanorDSP::Parameters p;
-                    p.solve = s; p.coagula = c; p.vessel = v;
+                    p.solve = s; p.coagula = c; p.vessel = v; p.space = c; p.grit = c;
                     const auto out = runChain (g, total, p);
                     allFinite = allFinite && finite (out);
                     for (float x : out) worstPeak = juce::jmax (worstPeak, (double) std::abs (x));
@@ -341,7 +341,7 @@ int main()
         check (worstPeak <= ceiling * 1.01, "peak stays at or under the -1 dB ceiling (measured " + num (worstPeak) + ", ceiling " + num (ceiling) + ")");
 
         AthanorDSP::Parameters p;
-        p.solve = 0.7f; p.coagula = 0.7f;
+        p.solve = 0.7f; p.coagula = 0.7f; p.space = 0.7f;
         const auto small = runChain (g, 3 * 44100, p, 64), large = runChain (g, 3 * 44100, p, 1000);
         double maxDiff = 0;
         for (size_t i = 0; i < small.size(); ++i) maxDiff = juce::jmax (maxDiff, (double) std::abs (small[i] - large[i]));
@@ -442,24 +442,26 @@ int main()
 
     {
         std::printf ("Test 14: turning a knob to zero while playing does not step the level\n");
-        struct Case { const char* name; AthanorDSP::Vessel vessel; float solve, coagula; Generator signal; };
+        struct Case { const char* name; AthanorDSP::Vessel vessel; float solve, coagula; Generator signal; float space = 0.0f, grit = 0.0f; };
         const Case cases[] = {
             { "leveller and compressor", AthanorDSP::Vessel::mix, 0.0f, 1.0f, sine (220.0, 0.02) },
             { "air shelf", AthanorDSP::Vessel::mix, 0.0f, 1.0f, sine (10000.0, 0.0008) },
             { "gate", AthanorDSP::Vessel::voice, 1.0f, 0.0f, noise (0.002) },
+            { "grit", AthanorDSP::Vessel::mix, 0.0f, 0.0f, sine (220.0, 0.2), 0.0f, 1.0f },
+            { "echo and reverb", AthanorDSP::Vessel::mix, 0.0f, 0.0f, sine (220.0, 0.2), 1.0f },
         };
         for (const auto& c : cases)
         {
             AthanorDSP dsp;
             dsp.prepare (kFs, 512, 2);
             AthanorDSP::Parameters p;
-            p.vessel = c.vessel; p.solve = c.solve; p.coagula = c.coagula;
+            p.vessel = c.vessel; p.solve = c.solve; p.coagula = c.coagula; p.space = c.space; p.grit = c.grit;
             const int total = 14 * 44100, change = 10 * 44100 / 512 * 512;
             std::vector<float> out;
             for (int pos = 0; pos < total; pos += 512)
             {
                 if (pos == change)
-                    p.solve = p.coagula = 0.0f;
+                    p.solve = p.coagula = p.space = p.grit = 0.0f;
                 dsp.setParameters (p);
                 juce::AudioBuffer<float> b (2, 512);
                 for (int i = 0; i < 512; ++i)
@@ -473,7 +475,7 @@ int main()
             for (int i = change; i < change + 2 * 44100; i += 441)
                 worst = juce::jmax (worst, std::abs (rmsDb (out, i, i + 441) - rmsDb (out, i - 441, i)));
             const double moved = rmsDb (out, total - 4410, total) - rmsDb (out, change - 4410, change);
-            check (std::abs (moved) > 2.0, std::string (c.name) + ": the stage was active before the change (" + num (moved) + " dB)");
+            check (c.grit > 0.0f || std::abs (moved) > (c.space > 0.0f ? 0.02 : 2.0), std::string (c.name) + ": the stage was active before the change (" + num (moved) + " dB)");
             check (worst < 1.5, std::string (c.name) + ": largest change between neighbouring 10 ms windows " + num (worst) + " dB");
         }
     }
@@ -504,6 +506,52 @@ int main()
                 worst = juce::jmax (worst, (double) std::abs (b.getSample (0, i) - g (pos + i - latency)));
         }
         check (worst == 0.0, "bypassed output is the input " + std::to_string (latency) + " samples late (max diff " + num (worst) + ")");
+    }
+
+    {
+        std::printf ("Test 16: Space ducks its tails under the voice and lets them up in the gap\n");
+        const int fs = 44100, total = 9 * fs, stop = 4 * fs;
+        const auto tone = sine (220.0, 0.2);
+        const auto g = [&] (int i) { return i < stop ? tone (i) : 0.0f; };
+        AthanorDSP::Parameters off, on;
+        off.vessel = on.vessel = AthanorDSP::Vessel::mix;
+        on.space = 1.0f;
+        int latency = 0;
+        const auto dry = runChain (g, total, off, 512, &latency), wet = runChain (g, total, on);
+        std::vector<float> added (dry.size());
+        for (size_t i = 0; i < added.size(); ++i) added[i] = wet[i] - dry[i];
+        const auto level = [&] (const std::vector<float>& x, double a, double b)
+        { return rmsDb (x, stop + latency + (int) (a * fs), stop + latency + (int) (b * fs)); };
+        const double during = level (added, -1.0, 0.0), gap = level (added, 0.35, 0.85), voice = level (dry, -1.0, 0.0);
+        check (gap > -40.0, "a tail is heard in the gap (" + num (gap) + " dB)");
+        check (gap - during > 3.0, "the tail is louder in the gap than under the voice (" + num (gap - during) + " dB)");
+        check (voice - during > 18.0, "under the voice it sits well below it (" + num (voice - during) + " dB)");
+        check (level (added, 3.5, 4.0) < -55.0, "and dies away (" + num (level (added, 3.5, 4.0)) + " dB after 3.5 s)");
+    }
+
+    {
+        std::printf ("Test 17: Grit adds odd harmonics at any input level without changing the loudness\n");
+        const int total = 3 * 44100;
+        const double hz = 82.0 * kFs / 16384.0;
+        for (const double amp : { 0.3, 0.03 })
+        {
+            AthanorDSP::Parameters off;
+            off.vessel = AthanorDSP::Vessel::mix;
+            const auto clean = runChain (sine (hz, amp), total, off);
+            double previous = -200.0;
+            for (const float grit : { 0.25f, 1.0f })
+            {
+                auto on = off;
+                on.grit = grit;
+                const auto out = runChain (sine (hz, amp), total, on);
+                const double third = toneDb (out, total, 3.0 * hz) - toneDb (out, total, hz);
+                const double change = rmsDb (out, 44100, total) - rmsDb (clean, 44100, total);
+                const std::string tag = "grit " + num (grit) + " at amplitude " + num (amp) + ": ";
+                check (third > -40.0 && third > previous + 3.0, tag + "third harmonic " + num (third) + " dB below the note");
+                check (std::abs (change) < 1.0, tag + "loudness changes by " + num (change) + " dB");
+                previous = third;
+            }
+        }
     }
 
     std::printf ("\n%s\n", failures == 0 ? "All tests passed." : "SOME TESTS FAILED.");

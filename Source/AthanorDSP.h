@@ -6,12 +6,15 @@
 #include "DynamicAir.h"
 #include "Ferment.h"
 #include "ResonanceSuppressor.h"
+#include "Space.h"
 #include "VocalLimiter.h"
 
 // The whole automatic chain behind two macro controls.
 //
 //   Solve    removes what does not belong: noise between phrases, resonances, harshness.
 //   Coagula  binds what remains: levelling, compression, warmth, air.
+//
+// A third control, Space, adds echo and reverb that duck under the voice (see Space.h).
 //
 // The chain follows the seven classical operations: Calcinatio (gate), Solutio (resonance
 // dissolver), Separatio (compressor), Conjunctio (leveller), Fermentatio (harmonic stage),
@@ -29,6 +32,9 @@ public:
     {
         float solve = 0.0f;     // 0-1
         float coagula = 0.0f;   // 0-1
+        float space = 0.0f;     // 0-1, ducked echo and reverb
+        float grit = 0.0f;      // 0-1, level-matched soft clipping
+        double tempoBpm = 120.0;
         Vessel vessel = Vessel::voice;
     };
 
@@ -58,6 +64,7 @@ private:
     AutoLeveler leveler;
     Ferment ferment;
     DynamicAir air;
+    Space space;
     VocalLimiter limiter;
 
     // Keeps the last getLatencySamples() of input, so host bypass stays time aligned.

@@ -5,7 +5,7 @@
 // Fixed pixel layout of the editor; the SVG assets are authored at these sizes.
 namespace layout
 {
-    constexpr int windowW = 560, windowH = 700;
+    constexpr int windowW = 560, windowH = 830;
 
     inline const juce::Point<float> dialCentre { 280.0f, 274.0f };
     constexpr float dialSize = 400.0f, faceRadius = 165.0f, bezelMid = 183.5f;
@@ -14,6 +14,10 @@ namespace layout
     constexpr int knobSize = 150;
     inline const juce::Point<int> solveCentre { 112, 606 }, coagulaCentre { 448, 606 };
     constexpr int captionY = 494, valueWindowY = 502;
+
+    constexpr int spaceSize = 100;
+    inline const juce::Point<int> spaceCentre { 376, 748 }, gritCentre { 184, 748 };
+    constexpr int latencyY = 812;
 
     inline const juce::Point<int> voiceCentre { 246, 592 }, mixCentre { 314, 592 };
     constexpr int buttonSize = 52;

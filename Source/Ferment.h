@@ -19,6 +19,10 @@
 // folding back into the audible band. The dry signal is delayed by the filters' latency
 // and the wet signal is blended in by the amount, so the stage is exactly the delayed
 // input at zero.
+//
+// Grit is a second, stronger soft clip in the same oversampled path. It is applied
+// relative to the signal's own envelope, so a quiet voice and a loud one break up
+// alike, and it is scaled so that a sine keeps its RMS level.
 class Ferment
 {
 public:
@@ -29,6 +33,8 @@ public:
     void reset();
 
     void setAmount (float newAmount) { amount = juce::jlimit (0.0f, 1.0f, newAmount); }
+
+    void setGrit (float newGrit);
 
     // Processes any block length; the stage works internally in chunks of kMaxBlock.
     void process (juce::AudioBuffer<float>& buffer);
@@ -48,4 +54,6 @@ private:
     std::array<std::vector<float>, 2> dryRing;
     int ringPosition = 0;
     std::array<float, kMaxBlock> amountTrack {};
+    float grit = 0.0f, smoothedGrit = 0.0f, gritDrive = 1.0f, gritMakeup = 1.0f;
+    std::array<float, kMaxBlock> gritTrack {};
 };

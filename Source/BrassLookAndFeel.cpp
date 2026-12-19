@@ -88,7 +88,7 @@ void BrassLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     const auto c = bounds.getCentre();
     const float s = bounds.getWidth() / 170.0f;
     const bool isSolve = slider.getName() == "solve";
-    const auto enamel = isSolve ? brass::teal : brass::vermilion;
+    const auto enamel = isSolve ? brass::teal : (slider.getName() == "space" || slider.getName() == "grit") ? brass::amber : brass::vermilion;
 
     // Seat for the knob.
     juce::DropShadow (juce::Colours::black.withAlpha (0.7f), 14, { 0, 5 }).drawForPath (g, circle (c, 80.0f * s));

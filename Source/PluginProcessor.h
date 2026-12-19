@@ -23,7 +23,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 4.0; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -42,6 +42,8 @@ public:
 
     static constexpr auto solveId = "solve";
     static constexpr auto coagulaId = "coagula";
+    static constexpr auto spaceId = "space";
+    static constexpr auto gritId = "grit";
     static constexpr auto vesselId = "vessel";
 
 private:
