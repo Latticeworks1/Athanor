@@ -8,6 +8,7 @@ void AutoGate::prepare (double sampleRate, int numChannels)
     floorCoeff = std::exp (-1.0f / (0.300f * (float) sr));
     closeCoeff = std::exp (-1.0f / (0.060f * (float) sr));
     openCoeff = std::exp (-1.0f / (0.003f * (float) sr));
+    offCoeff = std::exp (-1.0f / (0.100f * (float) sr));
     windowLength = (int) sr;
     reset();
 }
@@ -32,7 +33,8 @@ void AutoGate::process (juce::AudioBuffer<float>& buffer)
     if (numChannels == 0)
         return;
 
-    if (amount <= 0.0f)
+    // At zero the gate first opens gently, then stops processing.
+    if (amount <= 0.0f && gain > 0.999f)
     {
         gain = 1.0f;
         reductionDb = 0.0f;
@@ -79,7 +81,7 @@ void AutoGate::process (juce::AudioBuffer<float>& buffer)
         }
 
         const float targetGain = juce::Decibels::decibelsToGain (-attenuationDb);
-        const float coeff = targetGain < gain ? closeCoeff : openCoeff;
+        const float coeff = targetGain < gain ? closeCoeff : (amount > 0.0f ? openCoeff : offCoeff);
         gain = coeff * gain + (1.0f - coeff) * targetGain;
 
         for (int ch = 0; ch < numChannels; ++ch)

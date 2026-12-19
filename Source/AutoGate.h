@@ -37,7 +37,7 @@ private:
     int channels = 0;
     float amount = 0.0f, makeupDb = 0.0f;
 
-    float levelCoeff = 0.0f, floorCoeff = 0.0f, closeCoeff = 0.0f, openCoeff = 0.0f;
+    float levelCoeff = 0.0f, floorCoeff = 0.0f, closeCoeff = 0.0f, openCoeff = 0.0f, offCoeff = 0.0f;
     float power = 0.0f, gain = 1.0f, floor = -90.0f;
     float windowMin = 0.0f;
     int windowCount = 0, windowLength = 0, windowsSeen = 0;

@@ -40,6 +40,7 @@ public:
     void reset();
     void setParameters (const Parameters&);
     void processBlock (juce::AudioBuffer<float>& buffer);
+    void processBypassed (juce::AudioBuffer<float>& buffer);
 
     int getLatencySamples() const noexcept { return ResonanceSuppressor::kLatency + ferment.getLatencySamples() + limiter.getLatencySamples(); }
 
@@ -58,6 +59,11 @@ private:
     Ferment ferment;
     DynamicAir air;
     VocalLimiter limiter;
+
+    // Keeps the last getLatencySamples() of input, so host bypass stays time aligned.
+    void delayDry (juce::AudioBuffer<float>& buffer, bool replace);
+    juce::AudioBuffer<float> dryRing;
+    int dryPosition = 0;
 
     bool prepared = false;
 

@@ -418,6 +418,94 @@ int main()
         check (peak <= juce::Decibels::decibelsToGain (AthanorDSP::kCeilingDb) * 1.01, "and the limiter still holds the ceiling (peak " + num (peak) + ")");
     }
 
+    {
+        std::printf ("Test 13: the first words at the start and after a pause come out at the settled level\n");
+        AthanorDSP::Parameters p;
+        p.vessel = AthanorDSP::Vessel::mix;
+        for (const float amount : { 0.3f, 1.0f })
+        {
+            p.coagula = amount;
+            const int fs = 44100, total = 12 * fs, second = 8 * fs;
+            const auto tone = sine (220.0, 0.2);
+            const auto g = [&] (int i) { return (i < 3 * fs || i >= second) ? tone (i) : 0.0f; };
+            int latency = 0;
+            const auto out = runChain (g, total, p, 512, &latency);
+            const auto level = [&] (int from, double a, double b)
+            { return rmsDb (out, from + latency + (int) (a * fs), from + latency + (int) (b * fs)); };
+            const double start = level (0, 0.03, 0.13) - level (0, 2.0, 2.5);
+            const double after = level (second, 0.03, 0.13) - level (second, 2.0, 2.5);
+            const std::string tag = "coagula " + num (amount) + ": ";
+            check (start > -4.0, tag + "onset at the start relative to settled level " + num (start) + " dB");
+            check (std::abs (after) < 2.0, tag + "onset after a 5 s pause relative to settled level " + num (after) + " dB");
+        }
+    }
+
+    {
+        std::printf ("Test 14: turning a knob to zero while playing does not step the level\n");
+        struct Case { const char* name; AthanorDSP::Vessel vessel; float solve, coagula; Generator signal; };
+        const Case cases[] = {
+            { "leveller and compressor", AthanorDSP::Vessel::mix, 0.0f, 1.0f, sine (220.0, 0.02) },
+            { "air shelf", AthanorDSP::Vessel::mix, 0.0f, 1.0f, sine (10000.0, 0.0008) },
+            { "gate", AthanorDSP::Vessel::voice, 1.0f, 0.0f, noise (0.002) },
+        };
+        for (const auto& c : cases)
+        {
+            AthanorDSP dsp;
+            dsp.prepare (kFs, 512, 2);
+            AthanorDSP::Parameters p;
+            p.vessel = c.vessel; p.solve = c.solve; p.coagula = c.coagula;
+            const int total = 14 * 44100, change = 10 * 44100 / 512 * 512;
+            std::vector<float> out;
+            for (int pos = 0; pos < total; pos += 512)
+            {
+                if (pos == change)
+                    p.solve = p.coagula = 0.0f;
+                dsp.setParameters (p);
+                juce::AudioBuffer<float> b (2, 512);
+                for (int i = 0; i < 512; ++i)
+                    for (int ch = 0; ch < 2; ++ch)
+                        b.setSample (ch, i, c.signal (pos + i));
+                dsp.processBlock (b);
+                for (int i = 0; i < 512; ++i)
+                    out.push_back (b.getSample (0, i));
+            }
+            double worst = 0.0;
+            for (int i = change; i < change + 2 * 44100; i += 441)
+                worst = juce::jmax (worst, std::abs (rmsDb (out, i, i + 441) - rmsDb (out, i - 441, i)));
+            const double moved = rmsDb (out, total - 4410, total) - rmsDb (out, change - 4410, change);
+            check (std::abs (moved) > 2.0, std::string (c.name) + ": the stage was active before the change (" + num (moved) + " dB)");
+            check (worst < 1.5, std::string (c.name) + ": largest change between neighbouring 10 ms windows " + num (worst) + " dB");
+        }
+    }
+
+    {
+        std::printf ("Test 15: host bypass delays the input by the reported latency\n");
+        AthanorDSP dsp;
+        dsp.prepare (kFs, 512, 2);
+        AthanorDSP::Parameters p;
+        p.coagula = 0.5f;
+        dsp.setParameters (p);
+        const auto g = noise (0.2);
+        const int total = 40 * 512, from = 20 * 512, latency = dsp.getLatencySamples();
+        double worst = 0.0;
+        for (int pos = 0; pos < total; pos += 512)
+        {
+            juce::AudioBuffer<float> b (2, 512);
+            for (int i = 0; i < 512; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    b.setSample (ch, i, g (pos + i));
+            if (pos < from)
+            {
+                dsp.processBlock (b);
+                continue;
+            }
+            dsp.processBypassed (b);
+            for (int i = 0; i < 512; ++i)
+                worst = juce::jmax (worst, (double) std::abs (b.getSample (0, i) - g (pos + i - latency)));
+        }
+        check (worst == 0.0, "bypassed output is the input " + std::to_string (latency) + " samples late (max diff " + num (worst) + ")");
+    }
+
     std::printf ("\n%s\n", failures == 0 ? "All tests passed." : "SOME TESTS FAILED.");
     return failures == 0 ? 0 : 1;
 }

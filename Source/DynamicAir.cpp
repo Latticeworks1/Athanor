@@ -49,7 +49,8 @@ void DynamicAir::process (juce::AudioBuffer<float>& buffer)
     const int numChannels = juce::jmin (buffer.getNumChannels(), channels);
     const int numSamples = buffer.getNumSamples();
 
-    if (amount <= 0.0f)
+    // At zero the shelf is left running until its boost has glided to nothing.
+    if (amount <= 0.0f && currentBoost < 0.01f)
     {
         currentBoost = 0.0f;
         boostDb = 0.0f;

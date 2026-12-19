@@ -11,6 +11,9 @@ void AthanorDSP::prepare (double sampleRate, int maxBlockSize, int numChannels)
     air.prepare (sampleRate, channels);
     limiter.prepare (sampleRate, maxBlockSize, channels);
     limiter.setCeilingDb (kCeilingDb);
+    dryRing.setSize (channels, getLatencySamples());
+    dryRing.clear();
+    dryPosition = 0;
     prepared = true;
 }
 
@@ -22,6 +25,8 @@ void AthanorDSP::reset()
     ferment.reset();
     air.reset();
     limiter.reset();
+    dryRing.clear();
+    dryPosition = 0;
 }
 
 void AthanorDSP::setParameters (const Parameters& p)
@@ -46,6 +51,8 @@ void AthanorDSP::processBlock (juce::AudioBuffer<float>& buffer)
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         sanitizeInput (buffer.getWritePointer (ch), buffer.getNumSamples());
 
+    delayDry (buffer, false);
+
     // Work in fixed chunks so that the result never depends on the host's block size
     // (the gate reads the leveller's gain once per chunk).
     for (int start = 0; start < buffer.getNumSamples(); start += kChunk)
@@ -63,4 +70,30 @@ void AthanorDSP::processBlock (juce::AudioBuffer<float>& buffer)
     }
 
     outputDb = juce::Decibels::gainToDecibels (buffer.getMagnitude (0, buffer.getNumSamples()), -100.0f);
+}
+
+void AthanorDSP::processBypassed (juce::AudioBuffer<float>& buffer)
+{
+    if (prepared)
+        delayDry (buffer, true);
+}
+
+void AthanorDSP::delayDry (juce::AudioBuffer<float>& buffer, bool replace)
+{
+    const int length = dryRing.getNumSamples();
+    const int numChannels = juce::jmin (buffer.getNumChannels(), dryRing.getNumChannels());
+
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        float* data = buffer.getWritePointer (ch);
+        float* ring = dryRing.getWritePointer (ch);
+        for (int n = 0, at = dryPosition; n < buffer.getNumSamples(); ++n, at = (at + 1) % length)
+        {
+            const float delayed = ring[at];
+            ring[at] = data[n];
+            if (replace)
+                data[n] = delayed;
+        }
+    }
+    dryPosition = (dryPosition + buffer.getNumSamples()) % length;
 }

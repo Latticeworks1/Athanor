@@ -61,6 +61,11 @@ void AthanorAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
                            buffer.getNumSamples());
 }
 
+void AthanorAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    dsp.processBypassed (buffer);
+}
+
 juce::AudioProcessorEditor* AthanorAudioProcessor::createEditor()
 {
     return new AthanorAudioProcessorEditor (*this);
