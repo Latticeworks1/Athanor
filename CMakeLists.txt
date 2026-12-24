@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 # has never installed the Visual C++ Redistributable. Must precede project().
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(Athanor VERSION 0.3.0)
+project(Athanor VERSION 0.3.1)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

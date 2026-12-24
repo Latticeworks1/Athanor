@@ -23,11 +23,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout AthanorAudioProcessor::creat
         juce::ParameterID { vesselId, 1 }, "Vessel", juce::StringArray { "Voice", "Mix" }, 0));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { spaceId, 2 }, "Space", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f,
+        juce::ParameterID { spaceId, 2 }, "Space", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { gritId, 2 }, "Grit", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f,
+        juce::ParameterID { gritId, 2 }, "Grit", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("%")));
 
     return { params.begin(), params.end() };
