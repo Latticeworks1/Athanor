@@ -20,6 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This license covers AirBand's own source code only. AirBand links against
+This license covers Athanor's own source code only. Athanor links against
 JUCE (https://juce.com/), which is separately licensed; see the License
 section of README.md for how that applies to distributed builds.

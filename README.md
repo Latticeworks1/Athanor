@@ -1,37 +1,78 @@
 # Athanor
 
-Athanor is an automatic audio chain for voice and mixed material that is operated with two controls. Solve removes what does not belong in the signal. Coagula binds what remains into a level, dense, finished sound. Behind the two knobs the chain measures the material it is given and derives its own thresholds, so the same setting behaves consistently on quiet and hot recordings. A Vessel switch chooses between Voice and Mix tuning.
+Athanor is a VST3 and Audio Unit effect that cleans up, levels and finishes a vocal or a mix with two main knobs. Solve removes what does not belong in the signal: noise between phrases, resonances, and moments of boom, boxiness or harshness. Coagula binds what remains into a level, dense, finished sound. The chain measures the material it is given and sets its own thresholds, so there are none to adjust.
 
-## The chain
+## Download
 
-The processing follows the seven classical operations of the alchemical work. Calcinatio is an automatic gate: its threshold sits a fixed margin above the noise floor, found as the minimum of the short-term level over a sliding set of one-second windows (minimum statistics), and it is raised by exactly the gain that the later leveller adds so that noise is not boosted along with the signal. Solutio is a masking-referenced resonance dissolver. In overlapping 1024-point frames each bin is compared with its local floor, taken from the surrounding bins without its own window mainlobe, and with the masking exerted by the rest of the spectrum, computed by spreading half-Bark band energy with Schroeder's asymmetric spreading function and an offset set by spectral flatness. Only the excess over both is pulled back, so resonances and harshness that nothing hides are reduced while peaks that a louder neighbour masks are left alone. Separatio and Conjunctio are a compressor whose threshold follows the programme's own K-weighted loudness and a slow leveller that steers the material toward a fixed target loudness. The compressor's release is a cascade of five smoothers, each a factor of phi squared slower than the last in both attack and release, so a brief peak recovers in about 0.2 s while sustained loudness recovers over about 0.85 s. Fermentatio is a harmonic stage whose shaper, y = (tanh(dx + b) - tanh(b)) / (d sech^2(b)), takes its bias b from the signal's own envelope, producing even harmonics in proportion to playing level with exactly unity small-signal gain. Distillatio is a high shelf that lifts the top octave in proportion to how quiet it is, and Coagulatio is a look-ahead limiter at -1 dB.
+| System | File |
+| --- | --- |
+| Windows 64-bit, installer | [Athanor-windows-setup.exe](https://github.com/Latticeworks1/Athanor/releases/latest/download/Athanor-windows-setup.exe) |
+| Windows 64-bit, zip | [Athanor-windows.zip](https://github.com/Latticeworks1/Athanor/releases/latest/download/Athanor-windows.zip) |
+| macOS 11 or later, Apple silicon and Intel | [Athanor-macOS.zip](https://github.com/Latticeworks1/Athanor/releases/latest/download/Athanor-macOS.zip) |
 
-Solve controls the first two operations and Coagula the remaining five. Every operation is exactly transparent at zero. The chain reports its latency (1244 samples at any sample rate: 1023 from the dissolver and 221 from the limiter at 44.1 kHz) to the host.
+## Install
+
+On Windows, run the installer, which places the VST3 in the shared plugin folder. The installer is not code signed, so SmartScreen may show a warning; choose More info and then Run anyway. To install from the zip, extract all of it, right-click `Install-Athanor.bat` and choose Run as administrator.
+
+On macOS, extract the zip and copy `Athanor.vst3` to `~/Library/Audio/Plug-Ins/VST3` and `Athanor.component` to `~/Library/Audio/Plug-Ins/Components`. Logic Pro and GarageBand use the component. The plugins are not notarized by Apple, so macOS blocks a downloaded copy until its quarantine mark is removed in Terminal:
+
+```bash
+xattr -cr ~/Library/Audio/Plug-Ins/VST3/Athanor.vst3 ~/Library/Audio/Plug-Ins/Components/Athanor.component
+```
+
+Then rescan plugins in the audio workstation.
+
+## Controls
+
+| Control | Default | Effect |
+| --- | --- | --- |
+| Solve | 30% | Gate, resonance removal and dynamic EQ |
+| Coagula | 30% | Compression, levelling, warmth and air |
+| Grit | 0% | Soft clipping, matched in loudness and applied relative to the level of the signal |
+| Space | 0% | Echo and reverb that drop under the voice and rise in the gaps, with the echo at a dotted eighth of the host tempo |
+| Vessel | Voice | Voice uses the gate and treats sibilance more firmly; Mix turns both off |
+
+Each control has no effect at zero. The output limiter is always active and holds peaks at -1 dBFS.
+
+Athanor delays the signal by about 29 ms at 44.1 kHz, which the host compensates for during playback. The delay is audible when monitoring a live voice through the plugin.
+
+## Signal chain
+
+The stages take their names from the seven classical operations of alchemy, and run in the order given here.
+
+Calcinatio is the gate. Its threshold sits a fixed margin above the noise floor, which is estimated as the minimum short-term level over a sliding set of one-second windows. The threshold is raised by the gain that the later leveller adds, so that noise is not lifted along with the voice.
+
+Solutio removes resonances. In overlapping 1024-point frames, each frequency bin is compared with the floor around it and with the masking exerted by the rest of the spectrum, computed with Schroeder's spreading function over half-Bark bands. Only the excess over both is reduced, so peaks that a louder neighbour hides are left alone. A dynamic EQ follows, with bands at 160, 450 and 3500 Hz. Each band compares its energy with the rest of the signal and cuts only when that balance rises above its own running average, so a steady tone colour is preserved.
+
+Separatio and Conjunctio are a compressor, whose threshold follows the K-weighted loudness of the programme, and a slow leveller that steers toward a target loudness. The compressor recovers through a cascade of five smoothers, so it releases quickly after a brief peak and slowly after sustained loudness.
+
+Fermentatio adds harmonics with an asymmetric tanh shaper whose bias follows the envelope of the signal. Even harmonics therefore grow with playing level, while small signals pass at unity gain. The shaper runs at twice the sample rate to limit aliasing, and Grit acts in the same stage.
+
+Distillatio is a high shelf that lifts the top octave in proportion to how quiet it is. Space is added after it, and Coagulatio, a look-ahead limiter, ends the chain.
+
+The time constants, margins and target levels are conventional values and have not been tuned by listening tests.
 
 ## Interface
 
-The faceplate is a brushed graphite panel with machined brass hardware. The dial shows the output spectrum as radial lines mirrored left and right, with a frequency scale engraved on its ring; the portion of each line that Solutio removed is drawn as a teal tip beyond it. A jewel lamp on the bezel for each operation lights with the activity of its stage. All artwork is SVG embedded in the plugin; lighting, shadows and the brushed grain are drawn at run time.
+The dial shows the output spectrum as radial lines mirrored left and right, with a frequency scale engraved on its ring. The part of each line that Solutio removed is drawn as a teal tip. A lamp on the bezel for each operation lights with the activity of its stage.
 
-## Build
+## Build from source
 
-Requirements: CMake 3.22+ and a C++20 compiler. JUCE is fetched through `FetchContent`.
-
-```bash
-cmake -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target Athanor_VST3 --target Athanor_AU -j 8
-```
-
-Pass `-DFETCHCONTENT_SOURCE_DIR_JUCE=<path>` to use an existing JUCE checkout. For distributable macOS builds run `scripts/package_macos.sh` and then `scripts/build_installer.sh`. The Windows VST3 and installer are built by `.github/workflows/windows-release.yml`.
-
-## Testing
-
-`Athanor_Tests` pushes synthetic audio through each stage and the whole chain. It checks that both macros at zero leave the audio unchanged apart from the reported latency, that an isolated resonance is reduced while surrounding noise is not, that a probe shielded by a louder neighbour is reduced far less than the same probe alone, that the gate lowers the floor between phrases without touching the phrases, that the cascade recovers faster from a blip than from sustained loudness, that the leveller narrows the gap between a quiet and a loud passage, that the harmonic stage adds even and odd harmonics with unity small-signal gain and no DC, that quiet high frequencies are lifted and loud ones are not, and that the full chain is finite, respects the ceiling, and gives identical output for any block size.
+Building requires CMake 3.22 or later and a C++20 compiler. CMake fetches JUCE 8.0.4.
 
 ```bash
-cmake --build build --target Athanor_Tests
-./build/Athanor_Tests_artefacts/Release/Athanor_Tests
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release -j 8
 ```
+
+The tests push synthetic audio through each stage and through the whole chain, and check the output against the behaviour described above, including transparency at zero, the limiter ceiling, block-size independence and recovery from invalid samples. After a build on macOS, they run with:
+
+```bash
+"./build/Athanor_Tests_artefacts/Release/Athanor Tests"
+```
+
+`scripts/package_macos.sh` produces the universal macOS zip and replaces the contents of `dist`. The Windows zip and installer are built and tested by `.github/workflows/windows-release.yml`.
 
 ## License
 
-Athanor's own source is released under the [MIT license](LICENSE). It links against [JUCE](https://juce.com/), used here under its AGPLv3 terms, so the complete corresponding source of any distributed build must remain available.
+Athanor's own source is released under the [MIT license](LICENSE). It links against [JUCE](https://juce.com/), which is used here under the AGPLv3, so distributed builds are subject to that licence and their complete source must remain available.

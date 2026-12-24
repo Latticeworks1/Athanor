@@ -33,8 +33,8 @@ AthanorAudioProcessorEditor::AthanorAudioProcessorEditor (AthanorAudioProcessor&
     spaceAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, AthanorAudioProcessor::spaceId, spaceSlider);
     gritAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, AthanorAudioProcessor::gritId, gritSlider);
     solveSlider.setDoubleClickReturnValue (true, 30.0);
-    gritSlider.setDoubleClickReturnValue (true, 25.0);
-    spaceSlider.setDoubleClickReturnValue (true, 25.0);
+    gritSlider.setDoubleClickReturnValue (true, 0.0);
+    spaceSlider.setDoubleClickReturnValue (true, 0.0);
     coagulaSlider.setDoubleClickReturnValue (true, 30.0);
 
     setSize (layout::windowW, layout::windowH);
